@@ -580,7 +580,7 @@ def draw_intro_overlay(screen, font, small_font, mouse_pos, touch_mode=False):
     title = title_font_temp.render("How to Play", True, (255, 255, 255))
     screen.blit(title, title.get_rect(centerx=WINDOW_WIDTH // 2, top=py + 20))
 
-    goal_text = "Connect spawn points to exit points so cars can flow through the city."
+    goal_text = "Connect green entry points to red exits. Place roads first, then start the traffic."
     goal_lines = wrap_text_lines(goal_text, small_font, pw - 60)
     goal_top = py + 65
     line_height = small_font.get_linesize()
@@ -589,11 +589,11 @@ def draw_intro_overlay(screen, font, small_font, mouse_pos, touch_mode=False):
         screen.blit(goal, goal.get_rect(centerx=WINDOW_WIDTH // 2, top=goal_top + i * line_height))
 
     icons = [
-        (START_COLOR,       "IN — Cars start here"),
-        ((130, 130, 130),   "Drag intersections to build roads"),
-        (END_COLOR,         "OUT — Cars must reach here"),
+        (START_COLOR,       "IN — Entry"),
+        ((130, 130, 130),   "Tap tool, then cell" if touch_mode else "Drag a road tool"),
+        (END_COLOR,         "OUT — Exit"),
     ]
-    col_xs = [px + 90, px + 270, px + 450]
+    col_xs = [px + pw // 6, px + pw // 2, px + 5 * pw // 6]
     for (color, caption), cx in zip(icons, col_xs):
         pygame.draw.circle(screen, color, (cx, py + 155), 14)
         pygame.draw.circle(screen, (255, 255, 255), (cx, py + 155), 14, 2)
@@ -606,7 +606,7 @@ def draw_intro_overlay(screen, font, small_font, mouse_pos, touch_mode=False):
     got_it_rect = pygame.Rect((WINDOW_WIDTH - bw) // 2, py + ph - 62, bw, bh)
     hov = got_it_rect.collidepoint(mouse_pos)
     pygame.draw.rect(screen, BUTTON_HOVER_COLOR if hov else BUTTON_COLOR, got_it_rect, border_radius=10)
-    btn = font.render("Got it & Start", True, BUTTON_TEXT_COLOR)
+    btn = font.render("Got it", True, BUTTON_TEXT_COLOR)
     screen.blit(btn, btn.get_rect(center=got_it_rect.center))
     return got_it_rect
 
@@ -666,6 +666,14 @@ def draw_menu(screen, font, title_font, all_unlocked=False, touch_mode=False):
     title = title_font.render("City Limits", True, (255, 255, 255))
     title_rect = title.get_rect(center=(WINDOW_WIDTH // 2, 96 if touch_mode else 100))
     screen.blit(title, title_rect)
+
+    # Explain the gameplay and data model before the player picks a city.
+    subtitle_font = pygame.font.Font(None, 27)
+    subtitle = subtitle_font.render("Design intersections. Keep traffic moving.", True, (205, 205, 205))
+    screen.blit(subtitle, subtitle.get_rect(center=(WINDOW_WIDTH // 2, 155)))
+    note_font = pygame.font.Font(None, 22)
+    note = note_font.render("Three city profiles | Three levels | Simulated traffic", True, (155, 155, 155))
+    screen.blit(note, note.get_rect(center=(WINDOW_WIDTH // 2, 185)))
 
     # City buttons
     if touch_mode:
@@ -1210,8 +1218,8 @@ async def run_game(screen, selected_city, selected_level, unlocked_levels=None):
         start_button_rect = pygame.Rect(130, 20, 100, 40)
         pause_button_rect = pygame.Rect(WINDOW_WIDTH - 100, 20, 100, 40)
         palette_toggle_rect = pygame.Rect(20, WINDOW_HEIGHT // 2 - 22, 160, 44)
-    clock_anchor = (WINDOW_WIDTH // 2, 20)
-    rush_anchor = (260, 38)
+    clock_anchor = (240, 22) if browser_mode else (WINDOW_WIDTH // 2, 20)
+    rush_anchor = (240, 51) if browser_mode else (WINDOW_WIDTH // 2, 49)
     font = pygame.font.Font(None, 36)
     small_font = pygame.font.Font(None, 28)
     hud_font = pygame.font.Font(None, 22)
@@ -1454,7 +1462,7 @@ async def run_game(screen, selected_city, selected_level, unlocked_levels=None):
                 if normalized and normalized["kind"] == "down" and normalized["button"] == 1:
                     if got_it_rect.collidepoint(normalized["pos"]):
                         showing_intro = False
-                        is_started = True
+                        is_started = False
                         is_paused = False
                         spawn_timer = 0.0
 
@@ -1610,8 +1618,8 @@ async def run_game(screen, selected_city, selected_level, unlocked_levels=None):
                         if is_started and not is_paused:
                             is_paused = True
                         continue
-                    if palette_toggle_rect.collidepoint(pos):
-                        palette_open = not palette_open
+                    if palette_toggle_rect.collidepoint(pos) and not palette_open:
+                        palette_open = True
                         if palette_open:
                             selected_intersection = None
                             touch_palette_selection = None
@@ -1677,6 +1685,11 @@ async def run_game(screen, selected_city, selected_level, unlocked_levels=None):
                                         palette_open = False
                                     break
                         if handled_palette_click:
+                            continue
+                        if not browser_mode:
+                            # The visible palette is on top of its toggle button.
+                            # Click its header or outside the panel to dismiss it.
+                            palette_open = False
                             continue
 
                     if browser_mode:
@@ -1828,7 +1841,7 @@ async def run_game(screen, selected_city, selected_level, unlocked_levels=None):
         screen.blit(fr_text, fr_text.get_rect(bottomright=(WINDOW_WIDTH - 10, WINDOW_HEIGHT - 25)))
 
         vol = get_current_volume(selected_city, game_timer, GAME_DAY_LENGTH)
-        vol_text = hud_font.render(f"Traffic: {vol}", True, (200, 200, 200))
+        vol_text = hud_font.render(f"Profile: {vol}", True, (200, 200, 200))
         screen.blit(vol_text, vol_text.get_rect(bottomright=(WINDOW_WIDTH - 10, WINDOW_HEIGHT - 45)))
 
         active_text = hud_font.render(f"Cars: {len(cars)}", True, (200, 200, 200))
@@ -1888,29 +1901,18 @@ async def run_game(screen, selected_city, selected_level, unlocked_levels=None):
             mouse_pos,
             pending_type=touch_palette_selection,
         )
-        if palette_open:
-            if browser_mode:
-                draw_touch_palette_overlay(
-                    screen,
-                    PALETTE_TYPES,
-                    used_palette_types,
-                    marker_font,
-                    mouse_pos,
-                    _palette_previews,
-                    selected_type=touch_palette_selection,
-                )
-            else:
-                draw_palette_menu(
-                    screen,
-                    palette_panel_rect,
-                    PALETTE_TYPES,
-                    used_palette_types,
-                    PALETTE_SLOT_H,
-                    PALETTE_HEADER_H,
-                    marker_font,
-                    mouse_pos,
-                    _palette_previews,
-                )
+        if palette_open and not browser_mode:
+            draw_palette_menu(
+                screen,
+                palette_panel_rect,
+                PALETTE_TYPES,
+                used_palette_types,
+                PALETTE_SLOT_H,
+                PALETTE_HEADER_H,
+                marker_font,
+                mouse_pos,
+                _palette_previews,
+            )
 
         for row in range(rows):
             for col in range(cols):
@@ -1942,6 +1944,16 @@ async def run_game(screen, selected_city, selected_level, unlocked_levels=None):
 
         if browser_mode and not game_ended:
             draw_touch_toolbar(screen, touch_font, mouse_pos, touch_action_states)
+            if palette_open:
+                draw_touch_palette_overlay(
+                    screen,
+                    PALETTE_TYPES,
+                    used_palette_types,
+                    marker_font,
+                    mouse_pos,
+                    _palette_previews,
+                    selected_type=touch_palette_selection,
+                )
 
         if game_ended:
             level_passed = flow_rate >= level_target
