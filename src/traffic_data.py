@@ -1,10 +1,11 @@
-# Real-world hourly traffic volume data (vehicles per hour)
+# Bundled illustrative hourly traffic profiles (vehicles per hour)
 # Sources:
 #   NYC: NYC DOT Automated Traffic Volume Counts (data.cityofnewyork.us)
 #   LA:  LADOT/Caltrans Traffic Count Program (data.lacity.org)
 #   Chicago: CDOT Traffic Tracker (data.cityofchicago.org)
 #
-# Values represent average hourly volumes on representative urban arterials.
+# The original project cites the sources above, but the exact sampling and aggregation
+# are not recorded. Treat these fixed game inputs as illustrative, not live data.
 # Hours 0–23 (midnight through 11 PM).
 
 TRAFFIC_DATA = {
@@ -113,7 +114,7 @@ CITY_DIFFICULTY = {
 
 
 def get_spawn_interval(city, game_timer, game_day_length, level=2):
-    """Return spawn interval (seconds) based on real traffic volume at the current game hour.
+    """Return spawn interval (seconds) based on the bundled traffic profile at the current game hour.
 
     More traffic → shorter interval (more cars). Scaled so the game stays playable.
     Difficulty varies by level (spawn rate range) and city (multiplier).

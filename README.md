@@ -1,47 +1,96 @@
-<h1 align="center" id="title">City Limits</h1>
+# City Limits
 
-<p align="center"><img src="https://socialify.git.ci/brzozs/City-Limits/image?language=1&amp;owner=1&amp;name=1&amp;stargazers=1&amp;theme=Light" alt="project-image"></p>
+**Design intersections. Keep traffic moving.**
 
-<p id="description">A top down traffic simulation game powered by real world traffic data!</p>
+City Limits is a top-down traffic simulation game developed as a Spring 2026 RPI RCOS team project. Build a connected road network, manage rush-hour demand, and improve your flow score as the city grows.
 
+[Play in your browser](https://brzozs.github.io/City-Limits/) · [Source code](https://github.com/brzozs/City-Limits) · [MIT License](LICENSE)
 
-Project Overview:
+![City selection](assets/menu.png)
 
-City Limits is an educational simulation game designed to teach players the principles of effective traffic design and urban planning. Players are challenged to manage increasing traffic demands by implementing real-world intersection designs within a constrained grid. By selecting specific global cities, players experience localized traffic patterns driven by real-world data, observing how "rush hour" peaks and troughs impact their infrastructure choices. The goal is to optimize flow and achieve a target efficiency score to progress through increasingly complex urban layouts.
+![City Limits gameplay](assets/gameplay.png)
 
-Game Play Mechanics:
+## Play
 
-City Selection & Real-Time Data: Before starting, players choose a city to represent. The game simulation begins at 12:00 AM, with car spawn rates governed by actual traffic density data for that specific location.
-Level 1: 3x1 grid, 2 travel points.
-Level 2: 3x2 grid, 3 travel points.
-Level 3: 3x3 grid, 4 travel points (includes access to larger more advanced intersections)
+Choose New York City, Los Angeles, or Chicago. Each city has a different bundled traffic profile. Start with Level 1 (a 3×1 grid), then progress to Level 2 (3×2) and Level 3 (3×3). Place intersections so green entries connect to red exits, then start traffic. Each level begins at 7 AM in a simulated day; the target flow scores are 45%, 55%, and 65%.
 
-Infrastructure Toolkit: Players can pick from many different types of intersections ranging from everyday ones to more unseen.
+| Action | Desktop | Touchscreen |
+| --- | --- | --- |
+| Place intersection | Drag from palette to grid | Open palette, select a tool, tap a cell |
+| Rotate | R | Rotate toolbar |
+| Delete | Right-click | Select and tap Delete |
+| Undo deletion | U | Undo toolbar |
+| Pause | P / Esc or Pause button | Pause button |
 
+Unlock All on the city menu allows you to explore any level without progression.
 
-Scoring: Players must hit a target “flow rate” which is found using this equation
+## Run locally
 
-$$Flow\ Rate = \left(\frac{V_{Avg}}{V_{limit}}\right) \times \left(\frac{T_{Ideal}}{T_{Actual}}\right) \times \left(1 - \frac{T_{Idle}}{T_{Actual}}\right)$$
+Python 3.12 recommended. No account, credentials, or database required.
 
-<br>
-Tech Stack:
+```bash
+git clone https://github.com/brzozs/City-Limits.git
+cd City-Limits
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python src/main.py
+```
 
-Python
-(More to come I’m not exactly sure yet exactly what I will need, but python is the main language)
+On Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1` instead.
 
-Timeline:
-Middle of February:
-	Complete the core 2D grid system (starting with the 3x1 layout).
-	Implement basic "Car" objects that can navigate from point A to point B.
-	Finalize the Flow Rate math in the code to track speed and idle time.
-Middle of March:
-	Integrate real-world traffic data for your selected cities (e.g., Monroe, NY or Warsaw) to control car spawn rates.
-	Expand the grid logic to handle the 3x2 and 3x3 layouts.
-	Add the "Library of Intersections" so players can choose and place different designs.
-End of March:
-	Implement the "Rush Hour" mechanic where traffic density peaks based on the time of day.
-	Add a user interface (UI) to display the current Flow Rate score and level progression.
-	Create the win/loss conditions for moving between city levels.
-End of Semester:
-	Run final bug tests on both macOS and Windows to ensure the physics are consistent.
-	Use PyInstaller to bundle the code into a standalone .app and .exe.
+### Browser build
+
+```bash
+python -m pip install -r requirements-dev.txt
+bash tools/build-web.sh
+python -m http.server 8080 --directory src/build/web
+```
+
+Open <http://localhost:8080>. The browser build uses Pygbag to package the original Python/Pygame game as WebAssembly. The first browser load needs internet access for Pygbag runtime assets.
+
+### Docker
+
+With Docker and Docker Compose installed:
+
+```bash
+docker compose up --build
+```
+
+Open <http://localhost:8080>. This builds and tests the Python game in a container, then serves the browser package using Nginx. Stop with Ctrl+C or `docker compose down`. A versioned container is published to GitHub Container Registry when a version tag passes CI.
+
+## How the simulation works
+
+- `src/main.py`: game loop, menus, input, level progression, scoring and rendering.
+- `src/grid_network.py`: intersection connections and vehicle routing.
+- `src/intersection.py`: intersection geometry and supported road arms.
+- `src/car.py`: vehicle movement and travel statistics.
+- `src/traffic_data.py`: hourly traffic profiles, interpolation and spawn intervals.
+- `site/`: earlier JavaScript mobile prototype; the deployed game uses the original Python implementation.
+
+Flow score combines average speed relative to the speed limit, ideal travel time relative to actual travel time, and the proportion of time spent moving:
+
+```
+flow = min(v_avg/v_limit, 1) × min(t_ideal/t_actual, 1)
+       × (1 − t_idle/t_actual) × (successful routes/attempted routes)
+```
+
+If no car completes a route, the score is zero. When no routes have been attempted, the routing multiplier is omitted. The game uses scaled time, simplified geometry and modeled traffic rather than a validated engineering traffic model.
+
+### Traffic data and limitations
+
+The original project references public transportation datasets from [NYC DOT](https://data.cityofnewyork.us/Transportation/Automated-Traffic-Volume-Counts/7ym2-wayt/data), [LADOT](https://ladot.lacity.gov/residents/traffic-counts), and [Chicago DOT traffic counts](https://data.cityofchicago.org/Transportation/Average-Daily-Traffic-Counts/mi9s-c3e9) and [historical congestion estimates](https://data.cityofchicago.org/Transportation/Chicago-Traffic-Tracker-Historical-Congestion-Esti/4g9f-3jbs). Exact raw records and aggregation methods for the bundled values are not recorded in the repository. Treat the fixed 24-hour profiles as illustrative game inputs, not live observed or independently validated traffic counts. Spawn intervals are interpolated between hours and scaled for difficulty.
+
+## Testing
+
+```bash
+python -m pip install -r requirements-dev.txt
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy python -m pytest -q
+node --test tests/site/*.test.mjs
+```
+
+The Python tests cover network connections, intersection rotation, flow scoring, touch input, traffic profiles, and the browser HTML patch. The Node tests check parity of the earlier mobile prototype. GitHub Actions runs the tests, builds the browser package, and smoke-tests the Docker image; the Pages workflow verifies the Python suite before deploying main.
+
+## Credits
+
+Built by the City Limits RCOS team at Rensselaer Polytechnic Institute. See the [repository contributors](https://github.com/brzozs/City-Limits/graphs/contributors) for individual contributions. Licensed under the [MIT License](LICENSE).
