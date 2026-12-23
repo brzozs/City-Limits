@@ -12,11 +12,14 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       SDL_VIDEODRIVER: dummy
       SDL_AUDIODRIVER: dummy
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -25,32 +28,34 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install -r requirements-dev.txt
-      - run: python -m pytest -q
-      - run: node --test tests/site/*.test.mjs
-      - run: bash tools/build-web.sh
+      - run: bash scripts/check.sh
 
   container:
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test the container (read-only)
+        run: bash scripts/check-container.sh
+
+  publish-image:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
-      - name: Build container
-        run: docker build -t city-limits:check .
-      - name: Smoke-test container
-        run: |
-          docker run -d --name city-limits-test -p 127.0.0.1:8080:80 city-limits:check
-          curl --fail --retry 10 --retry-delay 1 --retry-all-errors --max-time 10 http://127.0.0.1:8080/ -o /tmp/index.html
-          grep -q 'City Limits' /tmp/index.html
-          curl --fail http://127.0.0.1:8080/src.apk -o /tmp/src.apk
-          test -s /tmp/src.apk
-      - name: Show container logs on failure
-        if: failure()
-        run: docker logs city-limits-test || true
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test the exact image to publish
+        run: bash scripts/check-container.sh
       - name: Publish versioned image
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
