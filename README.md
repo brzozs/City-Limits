@@ -94,3 +94,7 @@ The Python tests cover network connections, intersection rotation, flow scoring,
 ## Credits
 
 Built by the City Limits RCOS team at Rensselaer Polytechnic Institute. See the [repository contributors](https://github.com/brzozs/City-Limits/graphs/contributors) for individual contributions. Licensed under the [MIT License](LICENSE).
+
+### Unified development checks
+
+With the dev requirements installed in a virtual environment, run `bash scripts/check.sh` for the same Python, JavaScript and browser build checks used on every PR. Run `bash scripts/check-container.sh` only in an authorized disposable Docker environment to verify the local container; it does not publish anything. A versioned image is only published from an explicitly authorized version tag, and the existing Pages release workflow is unchanged.
